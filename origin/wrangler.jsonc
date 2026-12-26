@@ -6,5 +6,6 @@
   "observability": { "enabled": true },
   "vars": {
     "MERCHANT_PUBLIC_ADDRESS": "0xc43eC6F1703729BD4cBA1D25f83C4aFc1e2b3a7D"
-  }
+  },
+  "previews": {}
 }
