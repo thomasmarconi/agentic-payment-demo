@@ -3,5 +3,8 @@
   "name": "stock-origin",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "vars": {
+    "MERCHANT_PUBLIC_ADDRESS": "0xc43eC6F1703729BD4cBA1D25f83C4aFc1e2b3a7D"
+  }
 }
