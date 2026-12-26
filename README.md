@@ -1,5 +1,8 @@
 # Agentic payment demo
 
+## Live Link:
+https://agentic-payment-demo.thomas-marconi.workers.dev/
+
 ## Stock origin
 
 The Worker in `origin/` is the unpaid service the gateway will charge for. It does no payment checks itself.
