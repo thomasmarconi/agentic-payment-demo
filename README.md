@@ -16,7 +16,8 @@ The Worker in `origin/` is the unpaid service the gateway will charge for. It do
 
 ```sh
 npm install
-npm run dev:origin      # http://localhost:8787
+npm run dev:origin      # origin alone, http://localhost:8787
+npm run dev:gateway     # gateway in front of the origin, http://localhost:8787
 npm test
 npm run typecheck
 npm run deploy:origin

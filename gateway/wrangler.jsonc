@@ -1,0 +1,12 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "observability": { "enabled": true },
+  "services": [{ "binding": "ORIGIN", "service": "agentic-payment-demo" }],
+  "vars": {
+    "FACILITATOR_URL": "https://x402.org/facilitator",
+    "MERCHANT_PUBLIC_ADDRESS": "0xc43eC6F1703729BD4cBA1D25f83C4aFc1e2b3a7D"
+  }
+}
