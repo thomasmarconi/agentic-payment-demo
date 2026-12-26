@@ -33,7 +33,7 @@ npm run dev:origin
 node --env-file=.dev.vars scripts/buyer.ts   # in a second terminal; spends testnet USDC
 ```
 
-It pays for `GET /lookup/US` over HTTP and `count_primes` over MCP. Example [MCP settlement](https://sepolia.basescan.org/tx/0x610f322b62f5e7a602aad0fb6ea2735f08d36365a6f8b460d147ce01a5dbfc4f).
+It pays for `GET /lookup/US` over HTTP and `count_primes` over MCP. Example settlements: [HTTP](https://sepolia.basescan.org/tx/0xeaa6dad638ef45ac19c3e2729d839228f6bca4cb95da6980d4ed909b796b2a21), [MCP](https://sepolia.basescan.org/tx/0x610f322b62f5e7a602aad0fb6ea2735f08d36365a6f8b460d147ce01a5dbfc4f).
 
 ## Spike findings
 
