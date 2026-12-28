@@ -107,3 +107,43 @@ it("asks for payment, verfiy succeeds, origin succeeds, settle errors out", asyn
   expect(fake.calls.map((call) => call.path)).toEqual(["/verify", "/settle"]);
   expect(await paid.text()).not.toContain("Hello, World!");
 });
+
+it.each([
+  ["GET", "/lookup/pt", "10000"],
+  ["GET", "/search", "50000"],
+  ["POST", "/compute", "100000"]
+])("verifies that a %s on %s costs %s", async (method, route, amount) => {
+  fakeFacilitator();
+  const originFetch = vi.fn(
+    async () => new Response("Hello, World!", { status: 200 })
+  );
+  const url = `https://gateway.text${route}`;
+  const request = new Request(url, {
+    method: method
+  });
+  const unpaid = await gateway.fetch(request as any, {
+    ...env,
+    ORIGIN: { fetch: originFetch } as unknown as Fetcher
+  });
+  const required = decodePaymentRequiredHeader(
+    unpaid.headers.get("PAYMENT-REQUIRED") ?? ""
+  );
+  const payment = encodePaymentSignatureHeader({
+    x402Version: 2,
+    accepted: required.accepts[0]!,
+    resource: required.resource,
+    payload: {}
+  });
+  const pay_request = new Request(url, {
+    method: method,
+    headers: { "PAYMENT-SIGNATURE": payment }
+  });
+  const paid = await gateway.fetch(pay_request as any, {
+    ...env,
+    ORIGIN: { fetch: originFetch } as unknown as Fetcher
+  });
+  expect(required.accepts[0]!.amount).toBe(amount);
+  expect(paid.status).toBe(200);
+  expect(originFetch).toHaveBeenCalledTimes(1);
+  expect(await paid.text()).toContain("Hello, World!");
+});
