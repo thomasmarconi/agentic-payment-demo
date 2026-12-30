@@ -6,10 +6,17 @@ import {
   x402HTTPResourceServer,
   x402ResourceServer
 } from "@x402/core/server";
-import { ResourceInfo } from "@x402/core/types";
+import { PaymentPayload, ResourceInfo } from "@x402/core/types";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 
 let server: x402HTTPResourceServer | null = null;
+
+type MCPCall = {
+  id: number;
+  name: string;
+  arguments?: Record<string, unknown>;
+  _meta?: { "x402/payment"?: PaymentPayload };
+};
 
 export default {
   async fetch(request, env) {
@@ -25,7 +32,7 @@ export default {
       if (requestText?.method != "tools/call") {
         return env.ORIGIN.fetch(request);
       }
-      const mcp_call = {
+      const mcp_call: MCPCall = {
         id: requestText?.id,
         name: requestText?.params?.name,
         arguments: requestText?.params?.arguments,
@@ -44,8 +51,30 @@ export default {
         // free route
         return env.ORIGIN.fetch(request);
       }
-      if (mcp_call?._meta?.["x402/payment"]) {
+      const payment = mcp_call?._meta?.["x402/payment"];
+      if (payment) {
+        const paymentRequirements =
+          await server.server.buildPaymentRequirements(price);
         // call the facilitator and verify
+        let matched;
+        try {
+          matched = server.server.findMatchingRequirements(
+            paymentRequirements,
+            payment
+          );
+          if (!matched) {
+            return getPaymentRequired(server, mcp_call, price);
+          }
+          const verification = await server.server.verifyPayment(
+            payment,
+            matched
+          );
+          if (!verification.isValid) {
+            return getPaymentRequired(server, mcp_call, price);
+          }
+        } catch {
+          return getPaymentRequired(server, mcp_call, price);
+        }
         //call the origin
         const originResponse = await env.ORIGIN.fetch(request);
         const originClone = originResponse.clone();
@@ -56,36 +85,39 @@ export default {
           return originResponse;
         }
         //settle
-        //return based on settle
-        //bad settle
-
-        //good settle
-        return originResponse;
-      } else {
-        const RESOURCE_INFO: ResourceInfo = {
-          url: `mcp://tool/${mcp_call.name}`
-        };
-        const paymentRequirements =
-          await server.server.buildPaymentRequirements(price);
-        const payReqRes = await server.server.createPaymentRequiredResponse(
-          paymentRequirements,
-          RESOURCE_INFO
-        );
-        const body = {
-          jsonrpc: "2.0",
-          id: mcp_call.id,
-          result: {
-            isError: true,
-            structuredContent: payReqRes,
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(payReqRes)
+        try {
+          const settleResponse = await server.server.settlePayment(
+            payment,
+            matched
+          );
+          //return based on settle
+          if (settleResponse.success) {
+            //good settle
+            return Response.json({
+              ...originJson,
+              result: {
+                ...originJson.result,
+                _meta: {
+                  "x402/payment-response": settleResponse
+                }
               }
-            ]
+            });
+          } else {
+            //bad settle
+            return getPaymentRequired(server, mcp_call, price);
           }
-        };
-        return Response.json(body);
+        } catch {
+          return Response.json({
+            jsonrpc: "2.0",
+            id: mcp_call.id,
+            error: {
+              code: -32603,
+              message: "Settlement failed after execution"
+            }
+          });
+        }
+      } else {
+        return getPaymentRequired(server, mcp_call, price);
       }
       // --------------- END MCP ------------------------
     } else {
@@ -213,4 +245,35 @@ async function createPayments(env: Env) {
   const httpServer = new x402HTTPResourceServer(server, ROUTE_CONFIG);
   await httpServer.initialize();
   return httpServer;
+}
+
+async function getPaymentRequired(
+  server: x402HTTPResourceServer,
+  mcp_call: MCPCall,
+  price: ResourceConfig
+) {
+  const RESOURCE_INFO: ResourceInfo = {
+    url: `mcp://tool/${mcp_call.name}`
+  };
+  const paymentRequirements =
+    await server.server.buildPaymentRequirements(price);
+  const payReqRes = await server.server.createPaymentRequiredResponse(
+    paymentRequirements,
+    RESOURCE_INFO
+  );
+  const body = {
+    jsonrpc: "2.0",
+    id: mcp_call.id,
+    result: {
+      isError: true,
+      structuredContent: payReqRes,
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(payReqRes)
+        }
+      ]
+    }
+  };
+  return Response.json(body);
 }

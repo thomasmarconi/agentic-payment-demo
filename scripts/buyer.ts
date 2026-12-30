@@ -3,13 +3,13 @@ import {
   wrapFetchWithPayment,
   decodePaymentResponseHeader
 } from "@x402/fetch";
+import { wrapMCPClientWithPayment } from "@x402/mcp";
 import { AuthCaptureEvmScheme } from "@x402/evm/auth-capture/client";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { UptoEvmScheme } from "@x402/evm/upto/client";
 import { privateKeyToAccount } from "viem/accounts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { withX402Client } from "agents/x402";
 
 const evmPrivateKey = process.env.BUYER_PRIVATE_KEY as `0x${string}`;
 if (!evmPrivateKey) {
@@ -41,14 +41,7 @@ const mcp = new Client({ name: "buyer", version: "1.0.0" });
 await mcp.connect(
   new StreamableHTTPClientTransport(new URL("http://localhost:8787/mcp"))
 );
-const paid = withX402Client(mcp, {
-  account: evmSigner,
-  network: "eip155:84532"
-});
-
-const result = await paid.callTool(
-  async (accepts) => (console.log(accepts), true),
-  { name: "count_primes", arguments: { limit: 10 } }
-);
-console.log(result.content, result._meta?.["x402/payment-response"]);
+const paid = wrapMCPClientWithPayment(mcp, client);
+const result = await paid.callTool("count_primes", { limit: 10 });
+console.log(result.content, result.paymentResponse);
 await mcp.close();
