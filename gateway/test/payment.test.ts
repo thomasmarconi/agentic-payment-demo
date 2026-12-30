@@ -93,8 +93,8 @@ it("asks for payment, verfiy succeeds, origin succeeds, settle fails", async () 
 });
 
 // TODO: Currently a erroring out facilitator still returns 402. With an automatic buyer this would
-// get it stuck in a loop. We as a gateway will probably want to communicate to our buyers when
-// it is the facilitator that is down and not the origin (500) or the payment not going through (402)
+// get it stuck in a loop. We as a gateway will probably want to communicate to our buyers that
+// the facilitator that is down and not the origin (500) or the payment not going through (402)
 it("asks for payment, verfiy succeeds, origin succeeds, settle errors out", async () => {
   const fake = fakeFacilitator();
   fake.settle = "error";

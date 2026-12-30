@@ -1,10 +1,12 @@
 import {
   HTTPFacilitatorClient,
   HTTPRequestContext,
+  ResourceConfig,
   RouteConfig,
   x402HTTPResourceServer,
   x402ResourceServer
 } from "@x402/core/server";
+import { ResourceInfo } from "@x402/core/types";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 
 let server: x402HTTPResourceServer | null = null;
@@ -14,71 +16,153 @@ export default {
     if (server == null) {
       server = await createPayments(env);
     }
-    const RequestContext: HTTPRequestContext = {
-      adapter: {
-        getHeader: (name: string) => {
-          return request.headers.get(name) ?? "";
-        },
-        getMethod: () => {
-          return request.method;
-        },
-        getPath: () => {
-          return new URL(request.url).pathname;
-        },
-        getUrl: () => {
-          return request.url;
-        },
-        getAcceptHeader: () => {
-          return request.headers.get("accept") ?? "";
-        },
-        getUserAgent: () => {
-          return request.headers.get("user-agent") ?? "";
-        }
-      },
-      path: new URL(request.url).pathname,
-      method: request.method
-    };
-    const result = await server.processHTTPRequest(RequestContext);
-    switch (result.type) {
-      case "no-payment-required":
+    const isMCP =
+      new URL(request.url).pathname === "/mcp" && request.method == "POST";
+    if (isMCP) {
+      // --------------- START MCP ------------------------
+      const clone = request.clone();
+      const requestText = JSON.parse(await clone.text());
+      if (requestText?.method != "tools/call") {
         return env.ORIGIN.fetch(request);
-
-      case "payment-verified":
+      }
+      const mcp_call = {
+        id: requestText?.id,
+        name: requestText?.params?.name,
+        arguments: requestText?.params?.arguments,
+        _meta: requestText?.params?._meta
+      };
+      const PAYMENT_CONFIG: Record<string, ResourceConfig> = {
+        count_primes: {
+          scheme: "exact",
+          price: "$0.001",
+          network: "eip155:84532",
+          payTo: env.MERCHANT_PUBLIC_ADDRESS
+        }
+      };
+      const price = PAYMENT_CONFIG[mcp_call.name];
+      if (!price) {
+        // free route
+        return env.ORIGIN.fetch(request);
+      }
+      if (mcp_call?._meta?.["x402/payment"]) {
+        // call the facilitator and verify
+        //call the origin
         const originResponse = await env.ORIGIN.fetch(request);
-        if (!originResponse.ok) {
-          // This means it failed. Don't charge them
+        const originClone = originResponse.clone();
+        const originJson = await originClone.json<{
+          result?: { isError?: boolean };
+        }>();
+        if (originJson?.result?.isError) {
           return originResponse;
         }
-        const settleResponse = await server.processSettlement(
-          result.paymentPayload,
-          result.paymentRequirements
+        //settle
+        //return based on settle
+        //bad settle
+
+        //good settle
+        return originResponse;
+      } else {
+        const RESOURCE_INFO: ResourceInfo = {
+          url: `mcp://tool/${mcp_call.name}`
+        };
+        const paymentRequirements =
+          await server.server.buildPaymentRequirements(price);
+        const payReqRes = await server.server.createPaymentRequiredResponse(
+          paymentRequirements,
+          RESOURCE_INFO
         );
-        if (settleResponse.success) {
-          const originCopy = new Response(originResponse.body, originResponse);
-          for (const [name, value] of Object.entries(settleResponse.headers)) {
-            originCopy.headers.set(name, value);
+        const body = {
+          jsonrpc: "2.0",
+          id: mcp_call.id,
+          result: {
+            isError: true,
+            structuredContent: payReqRes,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(payReqRes)
+              }
+            ]
           }
-          return new Response(originCopy.body, {
-            status: originCopy.status,
-            headers: originCopy.headers
-          });
-        } else {
-          return Response.json(settleResponse.response.body, {
-            status: settleResponse.response.status,
-            headers: settleResponse.response.headers
-          });
-        }
+        };
+        return Response.json(body);
+      }
+      // --------------- END MCP ------------------------
+    } else {
+      // -------------- START HTTP ----------------------
+      const RequestContext: HTTPRequestContext = {
+        adapter: {
+          getHeader: (name: string) => {
+            return request.headers.get(name) ?? "";
+          },
+          getMethod: () => {
+            return request.method;
+          },
+          getPath: () => {
+            return new URL(request.url).pathname;
+          },
+          getUrl: () => {
+            return request.url;
+          },
+          getAcceptHeader: () => {
+            return request.headers.get("accept") ?? "";
+          },
+          getUserAgent: () => {
+            return request.headers.get("user-agent") ?? "";
+          }
+        },
+        path: new URL(request.url).pathname,
+        method: request.method
+      };
 
-      case "payment-error":
-        return Response.json(result.response.body, {
-          status: result.response.status,
-          headers: result.response.headers
-        });
+      const result = await server.processHTTPRequest(RequestContext);
+      switch (result.type) {
+        case "no-payment-required":
+          return env.ORIGIN.fetch(request);
 
-      default:
-        break;
+        case "payment-verified":
+          const originResponse = await env.ORIGIN.fetch(request);
+          if (!originResponse.ok) {
+            // This means it failed. Don't charge them
+            return originResponse;
+          }
+          const settleResponse = await server.processSettlement(
+            result.paymentPayload,
+            result.paymentRequirements
+          );
+          if (settleResponse.success) {
+            const originCopy = new Response(
+              originResponse.body,
+              originResponse
+            );
+            for (const [name, value] of Object.entries(
+              settleResponse.headers
+            )) {
+              originCopy.headers.set(name, value);
+            }
+            return new Response(originCopy.body, {
+              status: originCopy.status,
+              headers: originCopy.headers
+            });
+          } else {
+            return Response.json(settleResponse.response.body, {
+              status: settleResponse.response.status,
+              headers: settleResponse.response.headers
+            });
+          }
+
+        case "payment-error":
+          return Response.json(result.response.body, {
+            status: result.response.status,
+            headers: result.response.headers
+          });
+
+        default:
+          break;
+      }
+      return new Response(); // Shouldn't get here
+      // -------------- END HTTP ----------------------
     }
-    return new Response(); // Shouldn't get here
   }
 } satisfies ExportedHandler<Env>;
 
