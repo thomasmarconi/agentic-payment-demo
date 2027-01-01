@@ -7,11 +7,21 @@ import {
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import handleMcp from "./mcp";
 import handleHttp from "./http";
+import handleLanding from "./landing";
 
 let server: x402HTTPResourceServer | null = null;
 
 export default {
   async fetch(request, env) {
+    // Answered before the payment server is set up, so the page loads even if
+    // the facilitator is down.
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      URL.canParse(request.url) &&
+      new URL(request.url).pathname === "/"
+    ) {
+      return handleLanding();
+    }
     if (server == null) {
       server = await createHttpResourceServer(env);
     }
