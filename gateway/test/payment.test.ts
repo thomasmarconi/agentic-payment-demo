@@ -172,7 +172,7 @@ it("HTTP: asks for payment, verfiy succeeds, origin succeeds, settle errors out"
 it.each([
   ["GET", "/lookup/pt", "10000"],
   ["GET", "/search", "50000"],
-  ["POST", "/compute", "100000"]
+  ["POST", "/compute", "10000"]
 ])("HTTP: verifies that a %s on %s costs %s", async (method, route, amount) => {
   fakeFacilitator();
   const originFetch = vi.fn(
@@ -287,4 +287,26 @@ it("MCP: makes a paid request and checks the origin response", async () => {
   expect(paidJ?.result?._meta?.["x402/payment-response"]?.success).toEqual(
     true
   );
+});
+
+it("MCP: makes a batch request and returns an not implemented error", async () => {
+  const fake = fakeFacilitator();
+  const tool = "count_primes";
+  const originFetch = vi.fn(async () =>
+    Response.json({ jsonrpc: "2.0", id: 1, result: { content: ["BOOM"] } })
+  );
+  const url = `https://gateway.text/mcp`;
+  const toolCallBody = getToolsCall(tool);
+  const request = new Request(url, {
+    ...toolCallBody,
+    body: `[${toolCallBody.body}]`
+  });
+  const unpaid = await gateway.fetch(request as any, {
+    ...env,
+    ORIGIN: { fetch: originFetch } as unknown as Fetcher
+  });
+  const unpaidJson = await unpaid.json();
+
+  expect(originFetch).not.toHaveBeenCalled();
+  expect((unpaidJson as any)?.error?.code).toEqual(-32600);
 });

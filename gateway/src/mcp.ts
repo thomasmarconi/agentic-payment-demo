@@ -10,13 +10,25 @@ export default async function handleMcp(
   const PAYMENT_CONFIG: Record<string, ResourceConfig> = {
     count_primes: {
       scheme: "exact",
-      price: "$0.001",
+      price: "$0.01",
       network: "eip155:84532",
       payTo: env.MERCHANT_PUBLIC_ADDRESS
     }
   };
 
   const requestText = JSON.parse(await request.clone().text());
+  if (Array.isArray(requestText)) {
+    // this is a batch request. we don't support these yet
+    // FIXME Implement batch requests
+    return Response.json({
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32600,
+        message: "Batch requests not supported"
+      }
+    });
+  }
   if (requestText?.method != "tools/call") {
     // if not a tool call we can just forward to origin
     return env.ORIGIN.fetch(request);

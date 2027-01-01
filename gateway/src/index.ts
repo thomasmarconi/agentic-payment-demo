@@ -59,7 +59,7 @@ async function createHttpResourceServer(env: Env) {
       accepts: [
         {
           scheme: "exact",
-          price: "$0.1",
+          price: "$0.01",
           network: "eip155:84532",
           payTo: env.MERCHANT_PUBLIC_ADDRESS
         }
