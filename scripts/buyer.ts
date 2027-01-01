@@ -32,14 +32,18 @@ const client = new x402Client()
 
 const fetchWithPayment = wrapFetchWithPayment(fetch, client);
 
-const response = await fetchWithPayment("http://localhost:8787/lookup/US");
+const response = await fetchWithPayment(
+  "https://gateway.thomas-marconi.workers.dev/lookup/US"
+);
 console.log(await response.json());
 const receipt = response.headers.get("PAYMENT-RESPONSE");
 if (receipt) console.log(decodePaymentResponseHeader(receipt));
 
 const mcp = new Client({ name: "buyer", version: "1.0.0" });
 await mcp.connect(
-  new StreamableHTTPClientTransport(new URL("http://localhost:8787/mcp"))
+  new StreamableHTTPClientTransport(
+    new URL("https://gateway.thomas-marconi.workers.dev/mcp")
+  )
 );
 const paid = wrapMCPClientWithPayment(mcp, client);
 const result = await paid.callTool("count_primes", { limit: 10 });
