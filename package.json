@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev:origin": "wrangler dev -c origin/wrangler.jsonc",
+    "dev:gateway": "wrangler dev -c gateway/wrangler.jsonc -c origin/wrangler.jsonc",
     "deploy:origin": "wrangler deploy -c origin/wrangler.jsonc",
+    "deploy:gateway": "wrangler deploy -c gateway/wrangler.jsonc",
     "test": "vitest run",
-    "typecheck": "wrangler types origin/worker-configuration.d.ts -c origin/wrangler.jsonc && tsc"
+    "typecheck": "wrangler types origin/worker-configuration.d.ts -c origin/wrangler.jsonc && wrangler types gateway/worker-configuration.d.ts -c gateway/wrangler.jsonc && tsc && tsc -p gateway && tsc -p scripts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
+    "@types/node": "26.6.12",
     "typescript": "7.1.2",
     "vitest": "4.1.12",
     "wrangler": "4.177.0"
